@@ -261,6 +261,7 @@
         <button class="tab-btn" onclick="openTab(event, 'tab-7')">Binning</button>
         <button class="tab-btn" onclick="openTab(event, 'tab-8')">Histogram</button>
         <button class="tab-btn" onclick="openTab(event, 'tab-9')">Dynamic Group</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-10')" style="background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(14,165,233,0.15)); border-color: var(--primary);">🤖 Model Karşılaştırma</button>
     </div>
 </div>
 
@@ -468,6 +469,150 @@
         </div>
     </div>
 </div>
+
+<!-- Tab 10: ML Model Karşılaştırma -->
+<div id="tab-10" class="tab-content">
+    <div class="tab-layout-wrapper">
+        <!-- Başlık -->
+        <div style="text-align: center; margin-bottom: 1rem;">
+            <h2 style="font-size: 2rem; font-weight: 800; background: linear-gradient(to right, #4338ca, #0ea5e9); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.5rem;">Machine Learning Model Karşılaştırması</h2>
+            <p style="color: var(--text-muted); font-size: 1.05rem; max-width: 700px; margin: 0 auto; line-height: 1.6;">Bu bölümde öğrencilerin başarı durumunu tahmin etmek için 8 farklı makine öğrenmesi algoritması test edilmiş ve performans metriklerine göre karşılaştırılmıştır.</p>
+        </div>
+
+        {% if ml_results is not none and ml_results|length > 0 %}
+        <!-- En İyi Model Kartı -->
+        {% if best_model_info %}
+        <div class="stat-card" style="background: linear-gradient(135deg, rgba(16,185,129,0.15), rgba(5,150,105,0.1)); border: 2px solid #10b981; max-width: 500px; margin: 0 auto; padding: 2rem;">
+            <h4 style="font-size: 1rem; color: var(--text-muted); margin-bottom: 0.3rem;">🏆 En İyi Model</h4>
+            <p style="font-size: 2.2rem; font-weight: 900; color: #059669; margin-bottom: 0.3rem;">{{ best_model_info.name }}</p>
+            <p style="font-size: 1.2rem; font-weight: 600; color: var(--text); margin: 0;">F1 Score: <span style="color: #10b981;">{{ best_model_info.f1 }}</span></p>
+        </div>
+        {% endif %}
+
+        <!-- Sonuç Tablosu -->
+        <div class="card" style="overflow: hidden;">
+            <div class="card-header-top">
+                <span class="card-number">📊</span>
+                <h3 class="card-title">Model Performans Tablosu</h3>
+            </div>
+            <div style="padding: 1.5rem; overflow-x: auto;">
+                <table class="ml-results-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Algorithm</th>
+                            <th>Accuracy</th>
+                            <th>Precision</th>
+                            <th>Recall</th>
+                            <th>F1 Score</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in ml_results_list %}
+                        <tr {% if loop.index == 1 %}class="best-row"{% endif %}>
+                            <td>{{ loop.index }}</td>
+                            <td style="font-weight: 700;">{{ row.Algorithm }}</td>
+                            <td>{{ row.Accuracy }}</td>
+                            <td>{{ row.Precision }}</td>
+                            <td>{{ row.Recall }}</td>
+                            <td style="font-weight: 700;">{{ row.F1Score }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Grafik -->
+        <div class="single-card-wrapper">
+            <div class="card">
+                <div class="card-header-top">
+                    <span class="card-number">10</span>
+                    <h3 class="card-title">Model Comparison Results</h3>
+                </div>
+                <img src="{{ url_for('dashboard_images', filename='10_model_comparison_dashboard.png') }}" alt="Model Comparison Dashboard">
+            </div>
+        </div>
+
+        <!-- Kısa Sonuç ve Yorum -->
+        <div class="analysis-vertical">
+            <div class="analysis-box">
+                <h4>📌 Kısa Sonuç</h4>
+                <p>Test edilen algoritmalar arasında en yüksek F1 Score değerine sahip model en başarılı model olarak seçilmiştir. Bu projede öğrencilerin akademik başarı durumlarını tahmin etmek amacıyla sekiz farklı makine öğrenmesi algoritması uygulanmıştır.</p>
+            </div>
+            <div class="analysis-box">
+                <h4>💡 Yorum</h4>
+                <p>Bu model, öğrencilerin başarılı veya başarısız olma durumunu tahmin etmek için sistemde kullanılabilir. Modeller eğitim ve test verileri üzerinde değerlendirilmiş, Accuracy, Precision, Recall ve F1 Score metriklerine göre karşılaştırılmıştır.</p>
+            </div>
+        </div>
+
+        {% else %}
+        <!-- ML Uygun Değil Mesajı -->
+        <div style="padding: 3rem; text-align: center; border: 2px dashed #ef4444; border-radius: 20px; background: rgba(239,68,68,0.05);">
+            <p style="font-size: 3rem; margin-bottom: 1rem;">⚠️</p>
+            <p style="font-weight: 700; font-size: 1.2rem; color: #ef4444;">Bu veri seti makine öğrenmesi modeli oluşturmak için yeterli uygun veriye sahip değildir.</p>
+            <p style="color: var(--text-muted); margin-top: 0.5rem;">Lütfen yeterli sayısal başarı verisi içeren bir CSV dosyası yükleyin.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    /* ML Results Table */
+    .ml-results-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 0.95rem;
+    }
+
+    .ml-results-table thead th {
+        background: linear-gradient(135deg, var(--primary), var(--secondary));
+        color: white;
+        padding: 12px 16px;
+        text-align: left;
+        font-weight: 700;
+        font-size: 0.9rem;
+        letter-spacing: 0.5px;
+    }
+
+    .ml-results-table thead th:first-child {
+        border-radius: 12px 0 0 0;
+    }
+
+    .ml-results-table thead th:last-child {
+        border-radius: 0 12px 0 0;
+    }
+
+    .ml-results-table tbody td {
+        padding: 12px 16px;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+        color: var(--text);
+        transition: background 0.2s;
+    }
+
+    .ml-results-table tbody tr:hover td {
+        background: rgba(99, 102, 241, 0.05);
+    }
+
+    .ml-results-table tbody tr.best-row td {
+        background: rgba(16, 185, 129, 0.1);
+        font-weight: 600;
+        color: #059669;
+    }
+
+    .ml-results-table tbody tr.best-row td:first-child::before {
+        content: '🏆 ';
+    }
+
+    .ml-results-table tbody tr:last-child td:first-child {
+        border-radius: 0 0 0 12px;
+    }
+
+    .ml-results-table tbody tr:last-child td:last-child {
+        border-radius: 0 0 12px 0;
+    }
+</style>
 
 <script>
     function openTab(evt, tabId) {

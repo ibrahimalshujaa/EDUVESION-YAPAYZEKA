@@ -8,6 +8,7 @@ from reportlab.lib.pagesizes import letter
 from reportlab.lib.colors import HexColor, white
 from datetime import datetime
 from generate_dashboards import generate_dashboards_from_df
+from ml_models import run_ml_pipeline, generate_ml_comparison_chart
 import google.generativeai as genai
 from dotenv import load_dotenv
 
@@ -27,6 +28,14 @@ TARGET_COLS = ['math score', 'reading score', 'writing score']
 df = pd.read_csv("StudentsPerformance.csv")
 if 'Percentage' not in df.columns:
     df['Percentage'] = df[TARGET_COLS].mean(axis=1)
+
+# Makine Öğrenmesi Pipeline (uygulama başlangıcında çalıştır)
+try:
+    ml_results, best_model_info = run_ml_pipeline(df, TARGET_COLS)
+    if ml_results is not None:
+        generate_ml_comparison_chart(ml_results)
+except Exception:
+    ml_results, best_model_info = None, None
 
 def normalize_question(text):
     if not text:
@@ -84,6 +93,47 @@ def local_chatbot_response(user_input, active_df):
     
     if active_df is None:
         return "Veri seti henüz yüklenmedi."
+
+    # 0. Makine Öğrenmesi Soruları
+    if any(q in norm_q for q in ['en iyi algoritma', 'en iyi model', 'best model', 'best algorithm']):
+        if best_model_info:
+            return (f"En iyi makine öğrenmesi modeli: <b>{best_model_info['name']}</b><br>"
+                    f"- F1 Score: <b>{best_model_info['f1']}</b><br>"
+                    f"- Accuracy: <b>{best_model_info['accuracy']}</b><br>"
+                    f"- Precision: <b>{best_model_info['precision']}</b><br>"
+                    f"- Recall: <b>{best_model_info['recall']}</b>")
+        return "Makine öğrenmesi modeli henüz çalıştırılmamış veya veri seti uygun değil."
+
+    if any(q in norm_q for q in ['accuracy', 'dogruluk', 'doğruluk']):
+        if ml_results is not None:
+            lines = [f"- {row['Algorithm']}: <b>{row['Accuracy']}</b>" for _, row in ml_results.iterrows()]
+            return f"Modellerin Accuracy (Doğruluk) değerleri:<br>{'<br>'.join(lines)}"
+        return "Makine öğrenmesi modeli henüz çalıştırılmamış."
+
+    if any(q in norm_q for q in ['f1 score', 'f1 skoru', 'f1score']):
+        if ml_results is not None:
+            best_f1 = ml_results.iloc[0]
+            return (f"F1 Score, modelin precision ve recall dengesini ölçen bir metriktir.<br><br>"
+                    f"En yüksek F1 Score: <b>{best_f1['Algorithm']}</b> — <b>{best_f1['F1 Score']}</b>")
+        return "Makine öğrenmesi modeli henüz çalıştırılmamış."
+
+    if any(q in norm_q for q in ['hangi algoritmalar', 'makine ogrenmesi', 'ml algoritma', 'kullanilan algoritmalar']):
+        algos = [
+            'Logistic Regression', 'Decision Tree', 'Random Forest',
+            'KNN', 'SVM', 'Naive Bayes', 'Gradient Boosting', 'AdaBoost'
+        ]
+        algo_str = '<br>'.join([f'- {a}' for a in algos])
+        return f"Projede kullanılan 8 makine öğrenmesi algoritması:<br>{algo_str}"
+
+    if any(q in norm_q for q in ['model karsilastirma', 'model sonuc', 'model kiyaslama', 'model comparison']):
+        if ml_results is not None:
+            best_f1 = ml_results.iloc[0]
+            worst_f1 = ml_results.iloc[-1]
+            return (f"Model Karşılaştırma Sonuçları:<br><br>"
+                    f"En başarılı model: <b>{best_f1['Algorithm']}</b> (F1: {best_f1['F1 Score']})<br>"
+                    f"En düşük performanslı model: <b>{worst_f1['Algorithm']}</b> (F1: {worst_f1['F1 Score']})<br><br>"
+                    f"Toplam <b>{len(ml_results)}</b> algoritma test edilmiştir.")
+        return "Makine öğrenmesi modeli henüz çalıştırılmamış veya veri seti uygun değil."
 
     # 1. Genel Veri Soruları
     if any(q in norm_q for q in ['kac satir', 'satir sayisi']):
@@ -216,7 +266,10 @@ def local_chatbot_response(user_input, active_df):
             "- Ortalama başarı kaç?<br>"
             "- En başarılı ders hangisi?<br>"
             "- age ortalaması kaç?<br>"
-            "- sex dağılımı nedir?")
+            "- sex dağılımı nedir?<br>"
+            "- En iyi algoritma hangisi?<br>"
+            "- Model karşılaştırma sonucu nedir?<br>"
+            "- Hangi algoritmalar kullanıldı?")
 
 def gemini_chatbot_response(question, summary):
     try:
@@ -293,7 +346,22 @@ def index():
         if not dynamic_cat_col and cat_cols:
             dynamic_cat_col = cat_cols[0]
             
-    return render_template('index.html', images=images, stats=stats, df=df, dynamic_cat_col=dynamic_cat_col)
+    # ML sonuçlarını template-safe listeye dönüştür
+    ml_results_list = []
+    if ml_results is not None and not ml_results.empty:
+        from types import SimpleNamespace
+        for _, row in ml_results.iterrows():
+            ml_results_list.append(SimpleNamespace(
+                Algorithm=row['Algorithm'],
+                Accuracy=row['Accuracy'],
+                Precision=row['Precision'],
+                Recall=row['Recall'],
+                F1Score=row['F1 Score'],
+            ))
+
+    return render_template('index.html', images=images, stats=stats, df=df, dynamic_cat_col=dynamic_cat_col,
+                           ml_results=ml_results, best_model_info=best_model_info,
+                           ml_results_list=ml_results_list)
 
 @app.route('/chat')
 def chat():
@@ -374,6 +442,15 @@ def upload_csv():
         df = new_df
         TARGET_COLS = used_cols_for_analysis
         generate_dashboards_from_df(df, used_cols=TARGET_COLS)
+        
+        # Makine Öğrenmesi Pipeline yeniden çalıştır
+        global ml_results, best_model_info
+        try:
+            ml_results, best_model_info = run_ml_pipeline(df, TARGET_COLS)
+            if ml_results is not None:
+                generate_ml_comparison_chart(ml_results)
+        except Exception:
+            ml_results, best_model_info = None, None
         
         return jsonify({"success": True, "message": f"Dosya başarıyla yüklendi. Analiz için kullanılan sütunlar: {', '.join(TARGET_COLS)}"})
         
@@ -551,6 +628,87 @@ def download_report():
             y_pos -= (img_height + 80)
             
     draw_footer_and_page(p, page)
+    
+    # ── Makine Öğrenmesi Bölümü ──
+    if ml_results is not None and not ml_results.empty:
+        p.showPage()
+        page += 1
+        
+        # Başlık
+        p.setFillColor(primary)
+        p.rect(0, height - 60, width, 60, fill=1, stroke=0)
+        p.setFillColor(white)
+        p.setFont("Helvetica-Bold", 16)
+        p.drawCentredString(width / 2, height - 40, "Makine Ogrenmesi Model Karsilastirmasi")
+        
+        # Açıklama
+        cursor_y = height - 90
+        p.setFillColor(text_dark)
+        p.setFont("Helvetica", 10)
+        p.drawString(40, cursor_y, "Bu calismada ogrencilerin basari durumunu tahmin etmek amaciyla 8 farkli makine")
+        p.drawString(40, cursor_y - 15, "ogrenmesi algoritmasi test edilmistir. Modeller, dogruluk, kesinlik, duyarlilik")
+        p.drawString(40, cursor_y - 30, "ve F1 skoru metriklerine gore karsilastirilmistir.")
+        
+        # Tablo Başlıkları
+        cursor_y -= 60
+        col_x = [40, 180, 280, 370, 450, 530]
+        headers = ['Algorithm', 'Accuracy', 'Precision', 'Recall', 'F1 Score']
+        
+        p.setFillColor(primary)
+        p.rect(35, cursor_y - 5, width - 70, 20, fill=1, stroke=0)
+        p.setFillColor(white)
+        p.setFont("Helvetica-Bold", 9)
+        for i, h in enumerate(headers):
+            p.drawString(col_x[i], cursor_y, h)
+        
+        # Tablo Satırları
+        p.setFont("Helvetica", 9)
+        for idx, row in ml_results.iterrows():
+            cursor_y -= 20
+            if cursor_y < 100:
+                draw_footer_and_page(p, page)
+                p.showPage()
+                page += 1
+                cursor_y = height - 60
+            
+            # En iyi modeli vurgula
+            if idx == 0:
+                p.setFillColor(HexColor('#ecfdf5'))
+                p.rect(35, cursor_y - 5, width - 70, 18, fill=1, stroke=0)
+                p.setFillColor(success)
+            else:
+                p.setFillColor(text_dark)
+            
+            p.drawString(col_x[0], cursor_y, str(row['Algorithm']))
+            p.drawString(col_x[1], cursor_y, str(row['Accuracy']))
+            p.drawString(col_x[2], cursor_y, str(row['Precision']))
+            p.drawString(col_x[3], cursor_y, str(row['Recall']))
+            p.drawString(col_x[4], cursor_y, str(row['F1 Score']))
+        
+        # En İyi Model Bilgisi
+        if best_model_info:
+            cursor_y -= 40
+            p.setFillColor(primary)
+            p.setFont("Helvetica-Bold", 12)
+            p.drawString(40, cursor_y, f"En Iyi Model: {best_model_info['name']}")
+            p.setFont("Helvetica", 11)
+            p.setFillColor(success)
+            p.drawString(40, cursor_y - 20, f"F1 Score: {best_model_info['f1']}  |  Accuracy: {best_model_info['accuracy']}")
+        
+        # Grafik
+        ml_chart_path = os.path.join('dashboard_outputs', '10_model_comparison_dashboard.png')
+        if os.path.exists(ml_chart_path):
+            cursor_y -= 50
+            chart_w = 450
+            chart_h = 250
+            if cursor_y - chart_h < 50:
+                draw_footer_and_page(p, page)
+                p.showPage()
+                page += 1
+                cursor_y = height - 80
+            p.drawImage(ml_chart_path, (width - chart_w) / 2, cursor_y - chart_h, width=chart_w, height=chart_h, preserveAspectRatio=True)
+        
+        draw_footer_and_page(p, page)
     
     p.save()
     buffer.seek(0)
