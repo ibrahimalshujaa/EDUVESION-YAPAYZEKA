@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="header" style="position: relative;">
+    <a href="{{ url_for('index') }}" style="display: inline-block; margin-bottom: 1rem; color: var(--primary); text-decoration: none; font-weight: 600;">
+        &larr; Dashboards'a Dön
+    </a>
+    <h1>Analiz Asistanı</h1>
+</div>
+
+<div class="chat-container">
+    <div class="chat-box" id="chat-box">
+        <div class="message bot-message">
+            <div class="avatar">🤖</div>
+            <div class="text">Merhaba! Ben Öğrenci Analizi Chatbot'uyum. Bana veri seti hakkında sorular sorabilirsiniz.<br><br><b>Örnek Sorular:</b><br>- Toplam öğrenci sayısı nedir?<br>- Ortalama başarı kaç?<br>- Cinsiyete göre başarı nasıl?<br>- Öğle yemeği başarıyı etkiliyor mu?<br>- Dersler arasındaki ilişki nedir?</div>
+        </div>
+    </div>
+    <div class="chat-input-area">
+        <input type="text" id="user-input" placeholder="Sorunuzu buraya yazın... (Örn: Toplam öğrenci sayısı nedir?)" autocomplete="off">
+        <button id="send-btn">Gönder</button>
+    </div>
+</div>
+
+<script>
+    const chatBox = document.getElementById('chat-box');
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+
+    function addMessage(sender, text) {
+        const msgDiv = document.createElement('div');
+        msgDiv.classList.add('message');
+        
+        if (sender === 'user') {
+            msgDiv.classList.add('user-message');
+            msgDiv.innerHTML = `<div class="text">${text}</div><div class="avatar">👤</div>`;
+        } else {
+            msgDiv.classList.add('bot-message');
+            msgDiv.innerHTML = `<div class="avatar">🤖</div><div class="text">${text}</div>`;
+        }
+        
+        chatBox.appendChild(msgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    async function sendMessage() {
+        const text = userInput.value.trim();
+        if (!text) return;
+
+        addMessage('user', text);
+        userInput.value = '';
+
+        try {
+            // Typing indicator
+            const typingDiv = document.createElement('div');
+            typingDiv.classList.add('message', 'bot-message', 'typing');
+            typingDiv.innerHTML = `<div class="avatar">🤖</div><div class="text">Yazıyor...</div>`;
+            chatBox.appendChild(typingDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            const response = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: text })
+            });
+            const data = await response.json();
+            
+            chatBox.removeChild(typingDiv);
+            addMessage('bot', data.response);
+
+        } catch (err) {
+            chatBox.lastChild.remove(); // remove typing indication
+            addMessage('bot', 'Bir hata oluştu. Lütfen tekrar deneyin.');
+        }
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+    userInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            sendMessage();
+        }
+    });
+</script>
+{% endblock %}
