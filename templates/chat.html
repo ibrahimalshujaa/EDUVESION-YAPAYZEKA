@@ -12,7 +12,7 @@
     <div class="chat-box" id="chat-box">
         <div class="message bot-message">
             <div class="avatar">🤖</div>
-            <div class="text">Merhaba! Ben Öğrenci Analizi Chatbot'uyum. Bana veri seti hakkında sorular sorabilirsiniz.<br><br><b>Örnek Sorular:</b><br>- Toplam öğrenci sayısı nedir?<br>- Ortalama başarı kaç?<br>- Cinsiyete göre başarı nasıl?<br>- Öğle yemeği başarıyı etkiliyor mu?<br>- Dersler arasındaki ilişki nedir?</div>
+            <div class="text">Merhaba! Ben Öğrenci Analizi Chatbot'uyum. Bana veri seti hakkında sorular sorabilirsiniz.<br><br><b>Örnek Sorular:</b><br>- Toplam öğrenci sayısı nedir?<br>- Ortalama başarı kaç?<br>- Cinsiyete göre başarı nasıl?<br>- Öğle yemeği başarıyı etkiliyor mu?<br>- Dersler arasındaki ilişki nedir?<br>- En iyi algoritma hangisi?<br>- Model karşılaştırma sonucu nedir?</div>
         </div>
     </div>
     <div class="chat-input-area">
@@ -25,6 +25,7 @@
     const chatBox = document.getElementById('chat-box');
     const userInput = document.getElementById('user-input');
     const sendBtn = document.getElementById('send-btn');
+    let isStreaming = false;
 
     function addMessage(sender, text) {
         const msgDiv = document.createElement('div');
@@ -40,37 +41,105 @@
         
         chatBox.appendChild(msgDiv);
         chatBox.scrollTop = chatBox.scrollHeight;
+        return msgDiv;
+    }
+
+    function createStreamingMessage() {
+        const msgDiv = document.createElement('div');
+        msgDiv.classList.add('message', 'bot-message');
+        
+        const avatar = document.createElement('div');
+        avatar.classList.add('avatar');
+        avatar.textContent = '🤖';
+        
+        const textDiv = document.createElement('div');
+        textDiv.classList.add('text');
+        textDiv.style.minHeight = '1.5em';
+        
+        // Blinking cursor
+        const cursor = document.createElement('span');
+        cursor.classList.add('streaming-cursor');
+        cursor.textContent = '▊';
+        textDiv.appendChild(cursor);
+        
+        msgDiv.appendChild(avatar);
+        msgDiv.appendChild(textDiv);
+        chatBox.appendChild(msgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        
+        return { msgDiv, textDiv, cursor };
     }
 
     async function sendMessage() {
         const text = userInput.value.trim();
-        if (!text) return;
+        if (!text || isStreaming) return;
 
+        isStreaming = true;
+        sendBtn.disabled = true;
+        sendBtn.textContent = '...';
+        
         addMessage('user', text);
         userInput.value = '';
 
-        try {
-            // Typing indicator
-            const typingDiv = document.createElement('div');
-            typingDiv.classList.add('message', 'bot-message', 'typing');
-            typingDiv.innerHTML = `<div class="avatar">🤖</div><div class="text">Yazıyor...</div>`;
-            chatBox.appendChild(typingDiv);
-            chatBox.scrollTop = chatBox.scrollHeight;
+        // Create streaming bot message
+        const { msgDiv, textDiv, cursor } = createStreamingMessage();
+        let fullResponse = '';
 
-            const response = await fetch('/api/chat', {
+        try {
+            const response = await fetch('/api/chat/stream', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ message: text })
             });
-            const data = await response.json();
-            
-            chatBox.removeChild(typingDiv);
-            addMessage('bot', data.response);
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                buffer += decoder.decode(value, { stream: true });
+
+                // Parse SSE lines
+                const lines = buffer.split('\n');
+                buffer = lines.pop(); // Keep incomplete line in buffer
+
+                for (const line of lines) {
+                    if (line.startsWith('data: ')) {
+                        const data = line.slice(6);
+                        
+                        if (data === '[DONE]') {
+                            // Streaming complete
+                            cursor.remove();
+                            // Convert newlines to <br> for HTML display
+                            textDiv.innerHTML = fullResponse.replace(/\n/g, '<br>');
+                            break;
+                        }
+                        
+                        fullResponse += data;
+                        // Update display — show plain text with cursor
+                        textDiv.innerHTML = fullResponse.replace(/\n/g, '<br>') + '<span class="streaming-cursor">▊</span>';
+                        chatBox.scrollTop = chatBox.scrollHeight;
+                    }
+                }
+            }
+
+            // Final cleanup if [DONE] wasn't in the last chunk
+            if (textDiv.querySelector('.streaming-cursor')) {
+                textDiv.querySelector('.streaming-cursor').remove();
+                textDiv.innerHTML = fullResponse.replace(/\n/g, '<br>');
+            }
 
         } catch (err) {
-            chatBox.lastChild.remove(); // remove typing indication
-            addMessage('bot', 'Bir hata oluştu. Lütfen tekrar deneyin.');
+            cursor.remove();
+            textDiv.innerHTML = 'Bir hata oluştu. Lütfen tekrar deneyin.';
         }
+
+        isStreaming = false;
+        sendBtn.disabled = false;
+        sendBtn.textContent = 'Gönder';
     }
 
     sendBtn.addEventListener('click', sendMessage);
@@ -80,4 +149,19 @@
         }
     });
 </script>
+
+<style>
+    /* Streaming cursor animation */
+    .streaming-cursor {
+        display: inline;
+        animation: blink 0.7s step-end infinite;
+        color: var(--primary);
+        font-weight: 300;
+        margin-left: 1px;
+    }
+
+    @keyframes blink {
+        50% { opacity: 0; }
+    }
+</style>
 {% endblock %}

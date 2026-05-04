@@ -2,7 +2,7 @@ import os
 import re
 import pandas as pd
 from io import BytesIO
-from flask import Flask, render_template, request, jsonify, send_from_directory, send_file
+from flask import Flask, render_template, request, jsonify, send_from_directory, send_file, Response, stream_with_context
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.colors import HexColor, white
@@ -14,6 +14,16 @@ from dotenv import load_dotenv
 
 load_dotenv()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+
+# OpenAI Client
+openai_client = None
+if OPENAI_API_KEY and OPENAI_API_KEY.strip() != "" and OPENAI_API_KEY != "your_openai_api_key_here":
+    try:
+        from openai import OpenAI
+        openai_client = OpenAI(api_key=OPENAI_API_KEY)
+    except Exception:
+        openai_client = None
 
 if GEMINI_API_KEY and GEMINI_API_KEY != "buraya_api_key_yaz" and GEMINI_API_KEY.strip() != "":
     try:
@@ -273,7 +283,7 @@ def local_chatbot_response(user_input, active_df):
 
 def gemini_chatbot_response(question, summary):
     try:
-        model = genai.GenerativeModel('gemini-1.5-flash')
+        model = genai.GenerativeModel('gemini-2.0-flash')
         prompt = f"""
 Sen EduVision adlı öğrenci başarı tahmin sistemi için çalışan bir analiz asistanısın.
 Kullanıcıya sadece verilen veri seti özetine göre cevap ver.
@@ -373,6 +383,65 @@ def chat_api():
     message = data.get('message', '')
     response = get_chatbot_response(message)
     return jsonify({"response": response})
+
+@app.route('/api/chat/stream', methods=['POST'])
+def chat_stream():
+    """Gemini streaming endpoint — token-by-token SSE."""
+    data = request.get_json()
+    message = data.get('message', '')
+    
+    # Gemini API kullanılabilir mi kontrol et
+    gemini_available = GEMINI_API_KEY and GEMINI_API_KEY != "buraya_api_key_yaz" and GEMINI_API_KEY.strip() != ""
+    
+    if not gemini_available:
+        # Fallback: Gemini yoksa yerel yanıtı tek parça gönder
+        response = local_chatbot_response(message, df)
+        def fallback_gen():
+            yield f"data: {response}\n\n"
+            yield "data: [DONE]\n\n"
+        return Response(stream_with_context(fallback_gen()), content_type='text/event-stream')
+    
+    # Veri seti özetini al
+    summary = get_dataset_summary(df)
+    
+    # ML sonuçlarını da ekle
+    ml_context = ""
+    if ml_results is not None and best_model_info is not None:
+        ml_context = f"""\nMakine Öğrenmesi Sonuçları:
+- En iyi model: {best_model_info['name']} (F1: {best_model_info['f1']})
+- Kullanılan algoritmalar: Logistic Regression, Decision Tree, Random Forest, KNN, SVM, Naive Bayes, Gradient Boosting, AdaBoost"""
+    
+    prompt = f"""Sen EduVision adlı öğrenci başarı tahmin sistemi için çalışan bir analiz asistanısın.
+Kullanıcıya sadece verilen veri seti özetine göre cevap ver.
+Bilmediğin veya özette olmayan bilgiyi uydurma.
+Cevapları Türkçe ver.
+Cevapları kısa, net ve anlaşılır yaz.
+Eğer kullanıcı genel soru sorarsa veri seti üzerinden yorum yap.
+Eğer soru veri setiyle ilgili değilse kibarca sadece veri analizi hakkında yardımcı olabileceğini söyle.
+
+Veri seti özeti:
+{summary}
+{ml_context}
+
+Kullanıcı sorusu:
+{message}"""
+    
+    def generate():
+        try:
+            model = genai.GenerativeModel('gemini-2.0-flash')
+            response = model.generate_content(prompt, stream=True)
+            
+            for chunk in response:
+                if chunk.text:
+                    yield f"data: {chunk.text}\n\n"
+            yield "data: [DONE]\n\n"
+        except Exception as e:
+            # Gemini hatası → yerel fallback
+            fallback = local_chatbot_response(message, df)
+            yield f"data: {fallback}\n\n"
+            yield "data: [DONE]\n\n"
+    
+    return Response(stream_with_context(generate()), content_type='text/event-stream')
 
 @app.route('/api/upload-csv', methods=['POST'])
 def upload_csv():
