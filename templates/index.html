@@ -1,0 +1,537 @@
+{% extends 'base.html' %}
+
+{% block nav_actions %}
+<a href="{{ url_for('chat') }}"
+    style="text-decoration: none; padding: 10px 20px; font-size: 1rem; font-weight: 600; color: white; border-radius: 12px; background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4); display: flex; align-items: center; gap: 6px; transition: transform 0.2s, box-shadow 0.2s;">Chatbot
+    🤖</a>
+<button onclick="window.location.href='/download-report'"
+    style="padding: 10px 20px; font-size: 1rem; font-weight: 600; color: white; background: linear-gradient(135deg, var(--primary), var(--secondary)); border: none; border-radius: 12px; cursor: pointer; box-shadow: 0 4px 15px rgba(79, 70, 229, 0.4); transition: transform 0.2s, box-shadow 0.2s; display: flex; align-items: center; gap: 8px;">
+    Raporu İndir
+</button>
+{% endblock %}
+
+{% block content %}
+<!-- Loading Animation (Splash Screen) -->
+<div id="loader-wrapper">
+    <div class="splash-logo"
+        style="display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; animation: pulse 1.5s ease-in-out infinite;">
+        <span
+            style="font-family: 'Inter', sans-serif; font-size: 56px; font-weight: 900; letter-spacing: 2px; background: linear-gradient(180deg, #48dbfb, #0984e3); -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0px 4px 8px rgba(0,0,0,0.25)); padding-left: 2px;">EDUVISION</span>
+        <span
+            style="font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; color: #2d3436; letter-spacing: 4px; margin-top: 4px;">ÖĞRENCİ
+            BAŞARI TAHMİN SİSTEMİ</span>
+    </div>
+</div>
+
+<style>
+    /* Loading Custom Styles */
+    #loader-wrapper {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: #ffffff;
+        z-index: 9999;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        transition: opacity 0.8s ease, visibility 0.8s ease;
+    }
+
+    @keyframes pulse {
+        0% {
+            transform: scale(0.98);
+            opacity: 0.9;
+        }
+
+        50% {
+            transform: scale(1.02);
+            opacity: 1;
+        }
+
+        100% {
+            transform: scale(0.98);
+            opacity: 0.9;
+        }
+    }
+
+    .section {
+        margin-top: 20px;
+    }
+
+    /* Tabs System Styles */
+    .tabs-container {
+        margin-bottom: 2.5rem;
+    }
+
+    .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        border-bottom: 2px solid var(--glass-border);
+        padding-bottom: 15px;
+        justify-content: center;
+    }
+
+    .tab-btn {
+        background: rgba(255, 255, 255, 0.4);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid var(--glass-border);
+        padding: 10px 20px;
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--text);
+        cursor: pointer;
+        border-radius: 12px;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    }
+
+    .tab-btn:hover {
+        background: rgba(255, 255, 255, 0.7);
+        transform: translateY(-2px);
+    }
+
+    .tab-btn.active {
+        background: linear-gradient(135deg, var(--primary), var(--secondary));
+        color: white;
+        border: none;
+        box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+    }
+
+    .tab-content {
+        display: none;
+        animation: fadeIn 0.5s ease-in-out;
+    }
+
+    .tab-content.active {
+        display: block;
+    }
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(15px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .tab-layout-wrapper {
+        max-width: 1000px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    /* 3 Top Stat Cards */
+    .stats-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.5rem;
+    }
+
+    .stat-card {
+        background: var(--surface);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        padding: 1.5rem;
+        border-radius: 20px;
+        border: 1px solid var(--glass-border);
+        box-shadow: var(--shadow);
+        text-align: center;
+        transition: all 0.3s;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 25px rgba(31, 38, 135, 0.15);
+        border: 1px solid rgba(255, 255, 255, 0.8);
+    }
+
+    .stat-card h4 {
+        margin: 0 0 0.5rem 0;
+        color: var(--text-muted);
+        font-size: 0.95rem;
+        font-weight: 600;
+    }
+
+    .stat-card p {
+        margin: 0;
+        color: var(--primary);
+        font-size: 2rem;
+        font-weight: 800;
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .stat-card:nth-child(3) p {
+        color: #10b981;
+    }
+
+    /* Vertical Analysis Boxes */
+    .analysis-vertical {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .analysis-box {
+        background: var(--surface);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        padding: 1.5rem;
+        border-radius: 20px;
+        border: 1px solid var(--glass-border);
+        box-shadow: var(--shadow);
+        transition: all 0.3s;
+    }
+
+    .analysis-box:hover {
+        transform: translateX(5px);
+        box-shadow: 0 8px 20px rgba(31, 38, 135, 0.15);
+    }
+
+    .analysis-box h4 {
+        margin: 0 0 0.8rem 0;
+        color: var(--text);
+        font-size: 1.1rem;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .analysis-box p {
+        margin: 0;
+        color: var(--text-muted);
+        font-size: 1rem;
+        line-height: 1.6;
+        font-weight: 500;
+    }
+
+    /* Image Only Cards */
+    .single-card-wrapper {
+        max-width: 900px;
+        margin: 0 auto;
+    }
+
+    @media (max-width: 768px) {
+        .stats-row {
+            grid-template-columns: 1fr;
+        }
+
+        .card img {
+            height: 300px;
+        }
+    }
+</style>
+
+
+<script>
+    window.addEventListener("load", function () {
+        const loader = document.getElementById("loader-wrapper");
+
+        // Show splash screen logo for 1.5 seconds, then fade out
+        setTimeout(() => {
+            loader.style.opacity = "0";
+            setTimeout(() => {
+                loader.style.visibility = "hidden";
+                loader.style.display = "none";
+            }, 800); // 0.8s is the transition duration defined in CSS
+        }, 1500);
+    });
+</script>
+
+<!-- Tabs Navigation -->
+<div class="tabs-container">
+    <div class="tabs">
+        <button class="tab-btn active" onclick="openTab(event, 'tab-0')">Genel Değerlendirme</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-1')">Overview</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-2')">Gender</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-3')">Parental Education</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-4')">Lunch Impact</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-5')">Test Preparation</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-6')">Correlation</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-7')">Binning</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-8')">Histogram</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-9')">Dynamic Group</button>
+    </div>
+</div>
+
+<!-- Tabs Content Areas -->
+
+<!-- Tab 0: Genel Değerlendirme -->
+<div id="tab-0" class="tab-content active">
+    <div class="tab-layout-wrapper">
+        <!-- Dashboard Header Actions (Upload CSV) -->
+        <div class="upload-section"
+            style="background: var(--surface); padding: 1.5rem; border-radius: 20px; text-align: center; border: 1px solid var(--glass-border); display: flex; justify-content: center; gap: 15px; align-items: center;">
+            <input type="file" id="csvFileInput" accept=".csv" style="display: none;" />
+            <label for="csvFileInput" class="tab-btn"
+                style="cursor: pointer; margin: 0; background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; border: none;">
+                📁 CSV Dosyası Yükle
+            </label>
+            <span id="fileNameDisplay" style="color: var(--text-muted); font-size: 0.95rem;">Lütfen bir dosya
+                seçin</span>
+            <button id="uploadCsvBtn" class="tab-btn"
+                style="background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; display: none;">
+                Yükle ve Analiz Et
+            </button>
+        </div>
+
+        <!-- 6 Info Cards -->
+        <div class="stats-row">
+            <div class="stat-card">
+                <h4>Toplam Öğrenci</h4>
+                <p>{{ stats.total_students }}</p>
+            </div>
+            <div class="stat-card">
+                <h4>Ortalama Başarı</h4>
+                <p>%{{ stats.avg_success }}</p>
+            </div>
+            <div class="stat-card">
+                <h4>Başarılı Öğrenci</h4>
+                <p>{{ stats.passed }}</p>
+            </div>
+            <div class="stat-card">
+                <h4>Başarısız Öğrenci</h4>
+                <p>{{ stats.failed }}</p>
+            </div>
+            <div class="stat-card">
+                <h4>En Başarılı Ders</h4>
+                <p style="font-size: 1.5rem;">{{ stats.best_course }}</p>
+            </div>
+            <div class="stat-card">
+                <h4>En Zayıf Ders</h4>
+                <p style="font-size: 1.5rem; color: #ef4444;">{{ stats.worst_course }}</p>
+            </div>
+        </div>
+
+        <!-- Analysis Vertically Stacked -->
+        <div class="analysis-vertical">
+            <div class="analysis-box">
+                <h4> Kısa Sonuç</h4>
+                <p>Öğrencilerin genel başarı ortalaması orta seviyededir. En fazla öğrenci B ve C not aralığında yer
+                    almaktadır.</p>
+            </div>
+            <div class="analysis-box">
+                <h4> Yorum</h4>
+                <p>Bu sonuçlar, öğrencilerin genel olarak başarılı olduğunu ancak düşük not alan öğrenciler için
+                    destekleyici çalışmalar yapılması gerektiğini göstermektedir.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tab 1 -->
+<div id="tab-1" class="tab-content">
+    <div class="single-card-wrapper">
+        <div class="card">
+            <div class="card-header-top">
+                <span class="card-number">1</span>
+                <h3 class="card-title">Overview Dashboard</h3>
+            </div>
+            <img src="{{ url_for('dashboard_images', filename='1_overview_dashboard.png') }}" alt="Overview Dashboard">
+        </div>
+    </div>
+</div>
+
+<!-- Tab 2 -->
+<div id="tab-2" class="tab-content">
+    <div class="single-card-wrapper">
+        <div class="card">
+            <div class="card-header-top">
+                <span class="card-number">2</span>
+                <h3 class="card-title">Gender Analysis Dashboard</h3>
+            </div>
+            <img src="{{ url_for('dashboard_images', filename='2_gender_analysis_dashboard.png') }}"
+                alt="Gender Analysis Dashboard">
+        </div>
+    </div>
+</div>
+
+<!-- Tab 3 -->
+<div id="tab-3" class="tab-content">
+    <div class="single-card-wrapper">
+        <div class="card">
+            <div class="card-header-top">
+                <span class="card-number">3</span>
+                <h3 class="card-title">Parental Education Dashboard</h3>
+            </div>
+            <img src="{{ url_for('dashboard_images', filename='3_parental_education_dashboard.png') }}"
+                alt="Parental Education Dashboard">
+        </div>
+    </div>
+</div>
+
+<!-- Tab 4 -->
+<div id="tab-4" class="tab-content">
+    <div class="single-card-wrapper">
+        <div class="card">
+            <div class="card-header-top">
+                <span class="card-number">4</span>
+                <h3 class="card-title">Lunch Impact Dashboard</h3>
+            </div>
+            <img src="{{ url_for('dashboard_images', filename='4_lunch_impact_dashboard.png') }}"
+                alt="Lunch Impact Dashboard">
+        </div>
+    </div>
+</div>
+
+<!-- Tab 5 -->
+<div id="tab-5" class="tab-content">
+    <div class="single-card-wrapper">
+        <div class="card">
+            <div class="card-header-top">
+                <span class="card-number">5</span>
+                <h3 class="card-title">Test Preparation Dashboard</h3>
+            </div>
+            <img src="{{ url_for('dashboard_images', filename='5_test_preparation_dashboard.png') }}"
+                alt="Test Preparation Dashboard">
+        </div>
+    </div>
+</div>
+
+<!-- Tab 6 -->
+<div id="tab-6" class="tab-content">
+    <div class="single-card-wrapper">
+        <div class="card">
+            <div class="card-header-top">
+                <span class="card-number">6</span>
+                <h3 class="card-title">Correlation Dashboard</h3>
+            </div>
+            <img src="{{ url_for('dashboard_images', filename='6_correlation_dashboard.png') }}"
+                alt="Correlation Dashboard">
+        </div>
+    </div>
+</div>
+
+<!-- Tab 7 -->
+<div id="tab-7" class="tab-content">
+    <div class="single-card-wrapper">
+        <div class="card">
+            <div class="card-header-top">
+                <span class="card-number">7</span>
+                <h3 class="card-title">Binning Dashboard</h3>
+            </div>
+            <img src="{{ url_for('dashboard_images', filename='7_binning_dashboard.png') }}" alt="Binning Dashboard">
+            <div style="padding: 1rem; color: var(--text);">
+                <p><strong>Açıklama:</strong> Bu dashboard, öğrencilerin başarı yüzdelerini belirli aralıklara ayırarak başarı kategorilerini göstermektedir.</p>
+                <p><strong>Kısa Sonuç:</strong> Öğrenciler başarı durumlarına göre Fail, Average, Good ve Excellent kategorilerine ayrılmıştır.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tab 8 -->
+<div id="tab-8" class="tab-content">
+    <div class="single-card-wrapper">
+        <div class="card">
+            <div class="card-header-top">
+                <span class="card-number">8</span>
+                <h3 class="card-title">Histogram Dashboard</h3>
+            </div>
+            <img src="{{ url_for('dashboard_images', filename='8_histogram_dashboard.png') }}" alt="Histogram Dashboard">
+            <div style="padding: 1rem; color: var(--text);">
+                <p><strong>Açıklama:</strong> Bu dashboard, öğrencilerin not dağılımını histogram grafiği ile göstermektedir.</p>
+                <p><strong>Kısa Sonuç:</strong> Grafik, öğrencilerin notlarının hangi aralıklarda yoğunlaştığını görmeyi sağlar.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tab 9 -->
+<div id="tab-9" class="tab-content">
+    <div class="single-card-wrapper">
+        <div class="card">
+            <div class="card-header-top">
+                <span class="card-number">9</span>
+                <h3 class="card-title">Dynamic Group Analysis</h3>
+            </div>
+            {% if dynamic_cat_col %}
+            <img src="{{ url_for('dashboard_images', filename='9_dynamic_group_dashboard.png') }}" alt="Dynamic Group Dashboard">
+            <div style="padding: 1rem; color: var(--text);">
+                <p><strong>Açıklama:</strong> Bu analiz, veri setinde bulunan kategorik bir değişkene göre öğrencilerin başarı ortalamasını göstermektedir.</p>
+                <p><strong>Değişken:</strong> {{ dynamic_cat_col | title }} değişkeni kullanılarak sınıflama yapılmıştır.</p>
+            </div>
+            {% else %}
+            <div style="padding: 2rem; color: #ff5c5c; text-align: center; border: 1px dashed #ff5c5c; margin: 1rem; border-radius: 10px;">
+                <p style="font-weight: bold; font-size: 1.2rem;">Analiz için uygun kategorik veri bulunamadı.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    function openTab(evt, tabId) {
+        var tabContents = document.getElementsByClassName("tab-content");
+        for (var i = 0; i < tabContents.length; i++) {
+            tabContents[i].classList.remove("active");
+        }
+
+        var tabBtns = document.getElementsByClassName("tab-btn");
+        for (var i = 0; i < tabBtns.length; i++) {
+            tabBtns[i].classList.remove("active");
+        }
+
+        document.getElementById(tabId).classList.add("active");
+        evt.currentTarget.classList.add("active");
+    }
+
+    // CSV Upload Logic
+    const fileInput = document.getElementById('csvFileInput');
+    const fileNameDisplay = document.getElementById('fileNameDisplay');
+    const uploadBtn = document.getElementById('uploadCsvBtn');
+
+    if (fileInput) {
+        fileInput.addEventListener('change', function () {
+            if (this.files && this.files.length > 0) {
+                fileNameDisplay.textContent = this.files[0].name;
+                uploadBtn.style.display = 'inline-block';
+            } else {
+                fileNameDisplay.textContent = 'Lütfen bir dosya seçin';
+                uploadBtn.style.display = 'none';
+            }
+        });
+
+        uploadBtn.addEventListener('click', function () {
+            if (!fileInput.files || fileInput.files.length === 0) return;
+
+            const file = fileInput.files[0];
+            const formData = new FormData();
+            formData.append('file', file);
+
+            uploadBtn.textContent = 'Yükleniyor...';
+            uploadBtn.disabled = true;
+
+            fetch('/api/upload-csv', {
+                method: 'POST',
+                body: formData
+            })
+                .then(response => response.json().then(data => ({ status: response.status, body: data })))
+                .then(result => {
+                    if (result.status === 200) {
+                        alert(result.body.message);
+                        window.location.reload();
+                    } else {
+                        alert(result.body.error || 'Yükleme sırasında bir hata oluştu.');
+                        uploadBtn.textContent = '🚀 Yükle ve Analiz Et';
+                        uploadBtn.disabled = false;
+                    }
+                })
+                .catch(err => {
+                    alert('Sunucuya bağlanılamadı.');
+                    uploadBtn.textContent = '🚀 Yükle ve Analiz Et';
+                    uploadBtn.disabled = false;
+                });
+        });
+    }
+</script>
+{% endblock %}

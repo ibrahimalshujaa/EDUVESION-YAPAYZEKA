@@ -1,0 +1,170 @@
+<a id = "3" ></a>
+# <span style="font-family:serif; font-size:28px;"> 2. Loading libraries and data</span>
+ <a id="loading"></a>
+---
+***
+---
+<a id = "4" ></a>
+# <span style="font-family:serif; font-size:28px;"> 3. Quick look at the data</span>
+<a id = "quicklook" ></a>
+---
+
+In this step, the continuous variable "math score" is converted into discrete categories using the binning method.
+---
+<a id = "5" ></a>
+Let's take a look at our data
+<a id = "dflook" ></a>
+---
+<a id = "6" ></a>
+<h2 style="text-align:center;">Attribute Information</h2>
+   <table style="width:100%">
+     <tr>
+       <th>Column Name</th>
+       <th>Description</th>
+    </tr>
+    <tr>
+       <td>gender</td>
+       <td>Male/ Female</td>
+    </tr>
+     <tr>
+    <td>race/ethnicity</td>
+    <td>Group division from A to E</td>
+  </tr>
+  <tr>
+    <td>parental level of education</td>
+    <td>Details of parental education varying from high school to master's degree </td>
+  </tr>
+    <tr>
+    <td>lunch</td>
+    <td>Type of lunch selected</td>
+  </tr>
+    <tr>
+    <td>test preparation course</td>
+    <td>Course details</td>
+  </tr>
+    <tr>
+    <td>math score</td>
+    <td>Marks secured by a student in Mathematics</td>
+  </tr>
+    <tr>
+    <td>reading score</td>
+    <td>Marks secured by a student in Reading</td>
+  </tr>
+    <tr>
+    <td>writing score</td>
+    <td>Marks secured by a student in Writing</td>
+  </tr>
+</table>
+<a id = "attribute" ></a>
+---
+***
+---
+<a id = "7" ></a>
+# <span style="font-family:serif; font-size:28px;"> 4. Visualize missing values </span>
+<a id = "missingvalue" ></a>
+---
+> **Using this matrix you can very quickly find the pattern of missingness in the dataset.
+From the above visualisation we can observe that no peculiar pattern can be found!**
+---
+
+---
+> **There are no missing values in our dataset!**
+---
+***
+---
+<a id = "8" ></a>
+# <span style="font-family:serif; font-size:28px;"> 5. Data Prep </span>
+<a id = "8" ></a>
+---
+For a particular course, the total marks is 100. So let's set passmark has 35 marks.
+---
+<a id = "9" ></a>
+Let's create  three new columns: `Total_Marks`, `Percentage` and `grade`
+<a id = "9" ></a>
+---
+<a id = "10" ></a>
+<center> <span style="font-family:serif; font-size:24px;"> Grading System </span> </center>
+
+| Percentage Range | Grade | Qualification |
+| --- | --- | --- |
+| >= 95 | O | Outstanding |
+| >= 81 | A | Very Good |
+| >= 71 | B | Good |
+| >= 61 | C | Average |
+| >= 51 | D | Sufficient |
+| >= 41 | E | Passable |
+| < 41 | F | Fail |
+
+<a id = "10" ></a>
+---
+***
+---
+<a id = "11" ></a>
+# <span style="font-family:serif; font-size:28px;"> 6. Data Visualization </span>
+<a id = "datavisualization" ></a>
+---
+* Out of the total number of students, 51.89% are females while 48.20% are males.
+ 
+---
+From the above visualization we infer:
+* The majority of students who earned an O grade were female.
+* Majority of students received B grade followed by C.
+* More female students received A and B Grade relative to male students.
+* More number of boys received D and E grade.
+* Almost similar number of both, male and female, got F grade.
+---
+* Almost all the scores are close to each other. There is average success in all three course.
+---
+* We can see the relationship between reading and mathematical score and their gender distribution.
+---
+* Most students fall between the range of 40 to 85 marks in both the courses, mathematics and writing.
+---
+* The average score in both courses, reading and writing, is around 70.
+---
+* We can find that in the relationship between the percentage and the mathematics score, most student have scored in the range of 50 to 80. 
+---
+* From the above visualization, we infer that most student have scored in the range of 60 to 80 which is constituting to the overall percentage as well.
+---
+* We can conclude that most students have a good reading score, except a few.
+---
+From the above visualization we can infer that :
+* Students who have completed their test preparations have definitely scored better. 
+* While a few students who did not complete their test preparations have not performed so well.
+
+* We can notice that there are few who have scored exceptionally good compared to others even when they did not complete their test perparation.
+
+* Also, there are very few who completed their test preparation but still scored low percentage.
+
+(We always have few exceptions.)
+---
+Notice the range  75 to 100 in the above visualization.
+* Students who had the standard lunch have performed very well.
+* Students who had the free/reduced lunch have not performed so well.
+
+It is very evident that food and nutriention play a vital role in the growth of a student both, physically and academically. Nutrition plays a key role in the healthy development of the children. Nutritious foods provide the body and mind with the energy needed to grow, feel well, be active, stay healthy and learn. Students are able to learn better when they're well nourished, and eating healthy meals has been linked to higher grades, better memory and alertness, and faster information processing.
+
+Healthy students are better learners. 
+---
+* From the visualization above, it is quite evident that the female students have performed exceptionally well!
+---
+* Students whose parents hold a master's degree have a higher overall percentage. 
+* Students whose parental education level is 'high school' and 'some high school' have lower overall percentage.
+---
+* Females whose parents hold a Bachelor's degree, followed by master's degree,are more successful.
+* Males whose parents hold a Bachelor's degree and master's degree have similar academic performance
+---
+* Performance of Group E is the best among all. While group D and C have nearly similar performance.
+---
+* The average of group E is highest among all the groups while the average of group A is lowest.
+---
+* Reading Score has the highest average.
+---
+# Graph-Based Clustering (Sosyal Ağ Analizi)
+---
+# Bu bölümde öğrenciler arasındaki benzerlikleri incelemek için grafik tabanlı bir yöntem kullanılmıştır.
+# Her öğrenci bir düğüm (node) olarak temsil edilmiştir.
+# Benzer özelliklere sahip öğrenciler arasında bağlantılar (edge) kurulmuştur.
+---
+# Sonuç:
+# Grafik incelendiğinde benzer puanlara sahip öğrencilerin birbirine bağlandığı görülmektedir.
+# Bu da veri içinde doğal grupların oluştuğunu göstermektedir.
